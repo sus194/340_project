@@ -7,13 +7,13 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 
-DEFAULT_CURVES_CSV = Path("results/ripley_demo/ripley_curves.csv")
-DEFAULT_OUT_DIR = Path("results/ripley_demo/plots")
+DEFAULT_CURVES_CSV = Path("results/ripley_3d/ripley_curves_3d.csv")
+DEFAULT_OUT_DIR = Path("results/ripley_3d/plots")
 
 
 def load_ripley_curves(csv_path: str | Path) -> pd.DataFrame:
     """
-    Load Ripley curve results from CSV.
+    Load 3D Ripley curve results from CSV.
 
     Expected columns:
     - protein_i
@@ -71,7 +71,7 @@ def plot_single_pair(
     out_dir: str | Path,
 ) -> Path:
     """
-    Plot one L(r)-r curve and save it.
+    Plot one 3D Ripley L(r)-r curve and save it.
     """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -82,13 +82,13 @@ def plot_single_pair(
     ax.plot(sub["r"], sub["L_minus_r"], linewidth=2, label=f"{protein_i}-{protein_j}")
     ax.axhline(0.0, linestyle="--", linewidth=1)
 
-    ax.set_title(f"Ripley L(r) - r: {protein_i} vs {protein_j}")
+    ax.set_title(f"3D Ripley L(r) - r: {protein_i} vs {protein_j}")
     ax.set_xlabel("Radius r")
     ax.set_ylabel("L(r) - r")
     ax.legend()
     ax.grid(True, alpha=0.3)
 
-    out_path = out_dir / f"ripley_{protein_i}_{protein_j}.png"
+    out_path = out_dir / f"ripley_3d_{protein_i}_{protein_j}.png"
     fig.tight_layout()
     fig.savefig(out_path, dpi=200)
     plt.close(fig)
@@ -100,10 +100,10 @@ def plot_selected_pairs(
     curves_df: pd.DataFrame,
     pairs: Iterable[Tuple[str, str]],
     out_dir: str | Path,
-    filename: str = "ripley_selected_pairs.png",
+    filename: str = "ripley_3d_selected_pairs.png",
 ) -> Path:
     """
-    Plot multiple selected pairs on one figure.
+    Plot multiple selected 3D Ripley pairs on one figure.
     """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -120,7 +120,7 @@ def plot_selected_pairs(
         raise ValueError("No pairs were plotted.")
 
     ax.axhline(0.0, linestyle="--", linewidth=1)
-    ax.set_title("Selected Ripley L(r) - r Curves")
+    ax.set_title("Selected 3D Ripley L(r) - r Curves")
     ax.set_xlabel("Radius r")
     ax.set_ylabel("L(r) - r")
     ax.legend()
@@ -152,10 +152,8 @@ def main() -> None:
     for pair in available_pairs(curves_df):
         print(f"  {pair[0]}-{pair[1]}")
 
-    # Save one file per pair
     out_paths = plot_all_pairs(curves_df, DEFAULT_OUT_DIR)
 
-    # Save one combined figure for the most interesting pairs
     selected_pairs = [
         ("A", "A"),
         ("A", "B"),
@@ -166,7 +164,7 @@ def main() -> None:
         curves_df,
         pairs=selected_pairs,
         out_dir=DEFAULT_OUT_DIR,
-        filename="ripley_key_pairs.png",
+        filename="ripley_3d_key_pairs.png",
     )
 
     print("\nSaved individual plots:")

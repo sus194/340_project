@@ -1,20 +1,19 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Tuple
 
 import matplotlib.pyplot as plt
 import networkx as nx
 import pandas as pd
 
 
-DEFAULT_MATRIX_CSV = Path("results/ripley_demo/ripley_matrix.csv")
-DEFAULT_OUT_DIR = Path("results/ripley_demo/graph")
+DEFAULT_MATRIX_CSV = Path("results/ripley_3d/ripley_matrix_3d.csv")
+DEFAULT_OUT_DIR = Path("results/ripley_3d/graph")
 
 
 def load_interaction_matrix(csv_path: str | Path) -> pd.DataFrame:
     """
-    Load an n x n interaction matrix saved by cross_ripley.py.
+    Load an n x n interaction matrix saved by cross_ripley_3d.R.
     """
     csv_path = Path(csv_path)
     if not csv_path.exists():
@@ -26,7 +25,7 @@ def load_interaction_matrix(csv_path: str | Path) -> pd.DataFrame:
 
 def matrix_to_edge_list(
     matrix_df: pd.DataFrame,
-    threshold: float = 0.5,
+    threshold: float = 1.0,
     include_self_edges: bool = False,
 ) -> pd.DataFrame:
     """
@@ -83,24 +82,27 @@ def matrix_to_edge_list(
     return pd.DataFrame(rows)
 
 
-def build_graph(edge_df: pd.DataFrame) -> nx.Graph:
+def build_graph(edge_df: pd.DataFrame, all_nodes: list[str] | None = None) -> nx.Graph:
     """
     Build a NetworkX graph from an edge list dataframe.
     """
     G = nx.Graph()
 
-    # add nodes from all proteins mentioned
-    proteins = sorted(set(edge_df["source"]).union(set(edge_df["target"])))
-    G.add_nodes_from(proteins)
+    if all_nodes is not None:
+        G.add_nodes_from(sorted(all_nodes))
 
-    for _, row in edge_df.iterrows():
-        G.add_edge(
-            row["source"],
-            row["target"],
-            weight=float(row["weight"]),
-            interaction=row["interaction"],
-            abs_weight=float(row["abs_weight"]),
-        )
+    if not edge_df.empty:
+        proteins = sorted(set(edge_df["source"]).union(set(edge_df["target"])))
+        G.add_nodes_from(proteins)
+
+        for _, row in edge_df.iterrows():
+            G.add_edge(
+                row["source"],
+                row["target"],
+                weight=float(row["weight"]),
+                interaction=row["interaction"],
+                abs_weight=float(row["abs_weight"]),
+            )
 
     return G
 
@@ -108,7 +110,7 @@ def build_graph(edge_df: pd.DataFrame) -> nx.Graph:
 def draw_graph(
     G: nx.Graph,
     out_path: str | Path,
-    title: str = "Protein Interaction Graph",
+    title: str = "3D Protein Interaction Graph from Ripley L",
 ) -> Path:
     """
     Draw the graph and save it as an image.
@@ -120,14 +122,12 @@ def draw_graph(
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    plt.figure(figsize=(8, 6))
-
     if len(G.nodes) == 0:
-        raise ValueError("Graph is empty. No edges passed the threshold.")
+        raise ValueError("Graph is empty. No nodes or edges were created.")
 
+    plt.figure(figsize=(8, 6))
     pos = nx.spring_layout(G, seed=42)
 
-    # draw nodes
     nx.draw_networkx_nodes(
         G,
         pos,
@@ -141,7 +141,6 @@ def draw_graph(
         font_weight="bold",
     )
 
-    # split edges by interaction type
     attract_edges = [
         (u, v) for u, v, d in G.edges(data=True)
         if d.get("interaction") == "attract"
@@ -151,10 +150,9 @@ def draw_graph(
         if d.get("interaction") == "repel"
     ]
 
-    attract_widths = [1.5 + G[u][v]["abs_weight"] * 0.25 for u, v in attract_edges]
-    repel_widths = [1.5 + G[u][v]["abs_weight"] * 0.25 for u, v in repel_edges]
+    attract_widths = [1.5 + G[u][v]["abs_weight"] * 0.10 for u, v in attract_edges]
+    repel_widths = [1.5 + G[u][v]["abs_weight"] * 0.10 for u, v in repel_edges]
 
-    # attraction = solid
     nx.draw_networkx_edges(
         G,
         pos,
@@ -163,7 +161,6 @@ def draw_graph(
         style="solid",
     )
 
-    # repulsion = dashed
     nx.draw_networkx_edges(
         G,
         pos,
@@ -205,32 +202,30 @@ def save_edge_list(edge_df: pd.DataFrame, out_path: str | Path) -> Path:
 def main() -> None:
     matrix_df = load_interaction_matrix(DEFAULT_MATRIX_CSV)
 
-    print("Loaded interaction matrix:")
+    print("Loaded 3D interaction matrix:")
     print(matrix_df.round(4))
 
-    # You can tune this threshold later
     edge_df = matrix_to_edge_list(
         matrix_df,
         threshold=1.0,
         include_self_edges=False,
     )
 
-    if edge_df.empty:
-        print("\nNo edges passed the threshold. Try lowering the threshold.")
-        return
-
     print("\nEdge list:")
-    print(edge_df)
+    if edge_df.empty:
+        print("No edges passed the threshold. Try lowering the threshold.")
+    else:
+        print(edge_df)
 
-    G = build_graph(edge_df)
+    G = build_graph(edge_df, all_nodes=list(matrix_df.index))
 
     DEFAULT_OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    edge_csv_path = save_edge_list(edge_df, DEFAULT_OUT_DIR / "interaction_edges.csv")
+    edge_csv_path = save_edge_list(edge_df, DEFAULT_OUT_DIR / "interaction_edges_3d.csv")
     graph_img_path = draw_graph(
         G,
-        DEFAULT_OUT_DIR / "interaction_graph.png",
-        title="Protein Interaction Graph from Ripley L",
+        DEFAULT_OUT_DIR / "interaction_graph_3d.png",
+        title="3D Protein Interaction Graph from Ripley L",
     )
 
     print(f"\nSaved edge list to:\n  {edge_csv_path}")
